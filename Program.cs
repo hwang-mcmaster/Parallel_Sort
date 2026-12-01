@@ -35,11 +35,15 @@ class Program
 
         Console.WriteLine("Parallel Alphabetical Sort of Names");
         Console.WriteLine($"Records loaded: {names.Length:N0}");
+       
+        // Remove records with missing first or last names.
+        int originalCount = names.Length;
 
-        // Identify incomplete records before benchmarking.
-        Console.WriteLine($"Missing first names: {names.Count(p => string.IsNullOrWhiteSpace(p.First))}");
-        Console.WriteLine($"Missing last names: {names.Count(p => string.IsNullOrWhiteSpace(p.Last))}");
+        names = names.Where(p => p.First != "" && p.Last != "").ToArray();
 
+        Console.WriteLine($"Records removed: {originalCount - names.Length}");
+        Console.WriteLine($"Valid records: {names.Length:N0}");
+    
         // 2. Clone the dataset so both algorithms receive identical input.
         Person[] sequentialNames = (Person[])names.Clone();
         Person[] parallelNames = (Person[])names.Clone();
@@ -68,7 +72,6 @@ class Program
 
         // Return an error code if validation fails.
         return sequentialValid && parallelValid && resultsMatch ? 0 : 1;
-
     }
 
     // File handling
@@ -119,6 +122,7 @@ class Program
 
         return names.ToArray();
     }
+
     // Display the first 10 sorted names.
     static void PrintSample(string algorithm, Person[] names)
     {
@@ -127,6 +131,7 @@ class Program
         foreach (var name in names.Take(10))
             Console.WriteLine(name);
     }
+
     // Comparison
     // Last name first; first name breaks ties. Returns <0, 0, or >0 like
     // string.Compare. Returns 0 only for identical full names
