@@ -12,20 +12,22 @@ readonly record struct Person(string First, string Last)
 
 class Program
 {
-
     static readonly StringComparer NameOrder = StringComparer.Ordinal;
 
     static int Main(string[] args)
     {
-        string path = args.Length > 0 ? args[0] : "names.txt";
+        // Use the repository dataset unless another file is specified.
+        string path = args.Length > 0 ? args[0] : "random names.txt";
 
-        // 1. Read names from file 
+        // 1. Load the dataset.
         Person[] names;
+
         try
         {
             names = ReadNames(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Console.Error.WriteLine($"Error: {ex.Message}");
             return 1;
@@ -34,9 +36,41 @@ class Program
         Console.WriteLine("Parallel Alphabetical Sort of Names");
         Console.WriteLine($"Records loaded: {names.Length:N0}");
 
+        // Identify incomplete records before benchmarking.
+        Console.WriteLine($"Missing first names: {names.Count(p => string.IsNullOrWhiteSpace(p.First))}");
+        Console.WriteLine($"Missing last names: {names.Count(p => string.IsNullOrWhiteSpace(p.Last))}");
 
-        return 0;
+        // 2. Clone the dataset so both algorithms receive identical input.
+        Person[] sequentialNames = (Person[])names.Clone();
+        Person[] parallelNames = (Person[])names.Clone();
+
+        // 3. Allocate separate buffers for merging.
+        Person[] sequentialBuffer = new Person[names.Length];
+        Person[] parallelBuffer = new Person[names.Length];
+
+        // 4. Execute both sorting algorithms.
+        SequentialMergeSort(sequentialNames, sequentialBuffer, 0, names.Length);
+        ParallelMergeSort(parallelNames, parallelBuffer, 0, names.Length, 0);
+
+        // 5. Display sample results for visual inspection.
+        PrintSample("Sequential Merge Sort", sequentialNames);
+        PrintSample("Parallel Merge Sort", parallelNames);
+
+        // 6. Validate alphabetical ordering and compare results.
+        bool sequentialValid = IsSorted(sequentialNames);
+        bool parallelValid = IsSorted(parallelNames);
+        bool resultsMatch = sequentialNames.SequenceEqual(parallelNames);
+
+        Console.WriteLine("\nSorting Validation:");
+        Console.WriteLine($"Sequential sort valid: {sequentialValid}");
+        Console.WriteLine($"Parallel sort valid: {parallelValid}");
+        Console.WriteLine($"Both results match: {resultsMatch}");
+
+        // Return an error code if validation fails.
+        return sequentialValid && parallelValid && resultsMatch ? 0 : 1;
+
     }
+
     // File handling
 
     static Person[] ReadNames(string path)
@@ -71,15 +105,28 @@ class Program
 
         if (badLines > 0)
         {
-            string more = badLines > MaxErrorsShown ? $"{Environment.NewLine}  ...and {badLines - MaxErrorsShown} more" : "";
+            string more =
+                badLines > MaxErrorsShown
+                    ? $"{Environment.NewLine}  ...and {badLines - MaxErrorsShown} more"
+                    : "";
             throw new InvalidDataException(
-                $"{badLines} malformed line(s) in '{path}' (expected 'FirstName LastName'):" +
-                Environment.NewLine + string.Join(Environment.NewLine, errors) + more);
+                $"{badLines} malformed line(s) in '{path}' (expected 'FirstName LastName'):"
+                    + Environment.NewLine
+                    + string.Join(Environment.NewLine, errors)
+                    + more
+            );
         }
 
         return names.ToArray();
     }
+    // Display the first 10 sorted names.
+    static void PrintSample(string algorithm, Person[] names)
+    {
+        Console.WriteLine($"\n{algorithm} - Sample results:");
 
+        foreach (var name in names.Take(10))
+            Console.WriteLine(name);
+    }
     // Comparison
     // Last name first; first name breaks ties. Returns <0, 0, or >0 like
     // string.Compare. Returns 0 only for identical full names
@@ -87,6 +134,18 @@ class Program
     {
         int byLast = NameOrder.Compare(a.Last, b.Last);
         return byLast != 0 ? byLast : NameOrder.Compare(a.First, b.First);
+    }
+
+    // Check if all names are in alphabetical order.
+    static bool IsSorted(Person[] names)
+    {
+        for (int i = 1; i < names.Length; i++)
+        {
+            if (CompareNames(names[i - 1], names[i]) > 0)
+                return false;
+        }
+
+        return true;
     }
 
     static void ParallelMergeSort(Person[] a, Person[] buffer, int lo, int hi, int depth)
@@ -138,9 +197,9 @@ class Program
 
     static void Merge(Person[] a, Person[] buffer, int lo, int mid, int hi)
     {
-        int i = lo;   // Left half index
-        int j = mid;  // Right half index
-        int k = lo;   // Buffer index
+        int i = lo; // Left half index
+        int j = mid; // Right half index
+        int k = lo; // Buffer index
 
         // Merge both sorted halves
         while (i < mid && j < hi)
