@@ -35,7 +35,7 @@ class Program
 
         Console.WriteLine("Parallel Alphabetical Sort of Names");
         Console.WriteLine($"Records loaded: {names.Length:N0}");
-       
+
         // Remove records with missing first or last names.
         int originalCount = names.Length;
 
@@ -43,7 +43,7 @@ class Program
 
         Console.WriteLine($"Records removed: {originalCount - names.Length}");
         Console.WriteLine($"Valid records: {names.Length:N0}");
-    
+
         // 2. Clone the dataset so both algorithms receive identical input.
         Person[] sequentialNames = (Person[])names.Clone();
         Person[] parallelNames = (Person[])names.Clone();
@@ -53,8 +53,45 @@ class Program
         Person[] parallelBuffer = new Person[names.Length];
 
         // 4. Execute both sorting algorithms.
+        // Measure sequential sorting time for performance comparison.
+        Stopwatch sequentialTimer = Stopwatch.StartNew();
+
         SequentialMergeSort(sequentialNames, sequentialBuffer, 0, names.Length);
+
+        sequentialTimer.Stop();
+
+        Console.WriteLine(
+            $"Sequential sort time: {sequentialTimer.Elapsed.TotalMilliseconds:F2} ms"
+        );
+
+        // Measure parallel sorting time for performance comparison.
+        Stopwatch parallelTimer = Stopwatch.StartNew();
+
         ParallelMergeSort(parallelNames, parallelBuffer, 0, names.Length, 0);
+
+        parallelTimer.Stop();
+
+        Console.WriteLine($"Parallel sort time: {parallelTimer.Elapsed.TotalMilliseconds:F2} ms");
+        // Use LINQ to compare performance with our custom sorting algorithms.
+        Stopwatch linqTimer = Stopwatch.StartNew();
+
+        Person[] linqNames = names
+            .OrderBy(p => p.Last, NameOrder)
+            .ThenBy(p => p.First, NameOrder)
+            .ToArray();
+
+        linqTimer.Stop();
+
+        Console.WriteLine($"LINQ sort time: {linqTimer.Elapsed.TotalMilliseconds:F2} ms");
+        // Calculate how much faster parallel sorting is.
+        double sequentialSpeedup =
+            sequentialTimer.Elapsed.TotalMilliseconds / parallelTimer.Elapsed.TotalMilliseconds;
+
+        double linqSpeedup =
+            linqTimer.Elapsed.TotalMilliseconds / parallelTimer.Elapsed.TotalMilliseconds;
+
+        Console.WriteLine($"Speedup vs Sequential: {sequentialSpeedup:F2}x");
+        Console.WriteLine($"Speedup vs LINQ: {linqSpeedup:F2}x");
 
         // 5. Display sample results for visual inspection.
         PrintSample("Sequential Merge Sort", sequentialNames);
@@ -65,13 +102,25 @@ class Program
         bool parallelValid = IsSorted(parallelNames);
         bool resultsMatch = sequentialNames.SequenceEqual(parallelNames);
 
+        // Compare both custom sorts against LINQ to verify correctness.
+        bool sequentialMatchesLinq = sequentialNames.SequenceEqual(linqNames);
+        bool parallelMatchesLinq = parallelNames.SequenceEqual(linqNames);
+
         Console.WriteLine("\nSorting Validation:");
         Console.WriteLine($"Sequential sort valid: {sequentialValid}");
         Console.WriteLine($"Parallel sort valid: {parallelValid}");
         Console.WriteLine($"Both results match: {resultsMatch}");
-
+        Console.WriteLine($"Sequential matches LINQ: {sequentialMatchesLinq}");
+        Console.WriteLine($"Parallel matches LINQ: {parallelMatchesLinq}");
         // Return an error code if validation fails.
-        return sequentialValid && parallelValid && resultsMatch ? 0 : 1;
+        return
+            sequentialValid
+            && parallelValid
+            && resultsMatch
+            && sequentialMatchesLinq
+            && parallelMatchesLinq
+            ? 0
+            : 1;
     }
 
     // File handling
