@@ -174,19 +174,75 @@ class Program
         bool sequentialMatchesLinq = sequentialNames.SequenceEqual(linqNames);
         bool parallelMatchesLinq = parallelNames.SequenceEqual(linqNames);
 
+        Console.WriteLine($"Parallel sort valid: {parallelValid}");
+        Console.WriteLine($"Both results match: {resultsMatch}");
+        Console.WriteLine($"Sequential matches LINQ: {sequentialMatchesLinq}");
+        Console.WriteLine($"Parallel matches LINQ: {parallelMatchesLinq}");
         Console.WriteLine("\nSorting Validation:");
+        
         Console.WriteLine($"Sequential sort valid: {sequentialValid}");
         Console.WriteLine($"Parallel sort valid: {parallelValid}");
         Console.WriteLine($"Both results match: {resultsMatch}");
         Console.WriteLine($"Sequential matches LINQ: {sequentialMatchesLinq}");
         Console.WriteLine($"Parallel matches LINQ: {parallelMatchesLinq}");
-        // Return an error code if validation fails.
+
+        // Test edge cases to verify both sorting algorithms.
+        Console.WriteLine("\nEdge Case Testing:");
+
+        bool emptyTest = TestSort("Empty dataset", Array.Empty<Person>());
+
+        bool singleTest = TestSort("Single name", new Person[] { new Person("John", "Smith") });
+
+        bool sameLastTest = TestSort(
+            "Same last names",
+            new Person[] { new Person("Zoe", "Smith"), new Person("Amy", "Smith") }
+        );
+
+        bool duplicateTest = TestSort(
+            "Duplicate names",
+            new Person[]
+            {
+                new Person("John", "Smith"),
+                new Person("John", "Smith"),
+                new Person("Amy", "Brown"),
+            }
+        );
+
+        bool sortedTest = TestSort(
+            "Already sorted",
+            new Person[] { new Person("Amy", "Brown"), new Person("John", "Smith") }
+        );
+
+        bool reverseTest = TestSort(
+            "Reverse sorted",
+            new Person[] { new Person("John", "Smith"), new Person("Amy", "Brown") }
+        );
+        // Test larger datasets to verify parallel execution and merging.
+        bool smallDatasetTest = TestSort("1,000 records", names.Take(1000).ToArray());
+
+        bool mediumDatasetTest = TestSort("10,000 records", names.Take(10000).ToArray());
+
+        bool largeDatasetTest = TestSort("Full dataset", names);
+
+        // Check that all sorting tests passed.
+        bool allTestsPassed =
+            emptyTest
+            && singleTest
+            && sameLastTest
+            && duplicateTest
+            && sortedTest
+            && reverseTest
+            && smallDatasetTest
+            && mediumDatasetTest
+            && largeDatasetTest;
+        // Return an error code if any validation or test fails.
         return
             sequentialValid
             && parallelValid
             && resultsMatch
             && sequentialMatchesLinq
             && parallelMatchesLinq
+            && allTestsPassed
             ? 0
             : 1;
     }
@@ -290,6 +346,28 @@ class Program
     {
         int byLast = NameOrder.Compare(a.Last, b.Last);
         return byLast != 0 ? byLast : NameOrder.Compare(a.First, b.First);
+    }
+
+    // Test both sorting algorithms against LINQ using different datasets.
+    static bool TestSort(string testName, Person[] names)
+    {
+        Person[] seq = (Person[])names.Clone();
+        Person[] par = (Person[])names.Clone();
+
+        SequentialMergeSort(seq, new Person[names.Length], 0, names.Length);
+        ParallelMergeSort(par, new Person[names.Length], 0, names.Length, 0);
+
+        // Use LINQ to verify ordering and record preservation.
+        Person[] expected = names
+            .OrderBy(p => p.Last, NameOrder)
+            .ThenBy(p => p.First, NameOrder)
+            .ToArray();
+
+        bool passed = seq.SequenceEqual(expected) && par.SequenceEqual(expected);
+
+        Console.WriteLine($"{testName}: {(passed ? "Passed" : "Failed")}");
+
+        return passed;
     }
 
     // Check if all names are in alphabetical order.
