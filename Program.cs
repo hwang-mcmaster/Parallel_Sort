@@ -51,7 +51,15 @@ class Program
         // 3. Allocate separate buffers for merging.
         Person[] sequentialBuffer = new Person[names.Length];
         Person[] parallelBuffer = new Person[names.Length];
+        // Warm up all three algorithms before measuring performance.
+        // Use temporary copies to keep the original dataset unchanged.
+        SequentialMergeSort((Person[])names.Clone(), new Person[names.Length], 0, names.Length);
 
+        ParallelMergeSort((Person[])names.Clone(), new Person[names.Length], 0, names.Length, 0);
+
+        names.OrderBy(p => p.Last, NameOrder).ThenBy(p => p.First, NameOrder).ToArray();
+
+        Console.WriteLine("Warm-up completed.");
         // 4. Execute both sorting algorithms.
         // Measure sequential sorting time for performance comparison.
         Stopwatch sequentialTimer = Stopwatch.StartNew();
@@ -92,7 +100,67 @@ class Program
 
         Console.WriteLine($"Speedup vs Sequential: {sequentialSpeedup:F2}x");
         Console.WriteLine($"Speedup vs LINQ: {linqSpeedup:F2}x");
+        // Store execution times for 10 trials per algorithm.
+        const int trials = 10;
 
+        double[] sequentialTimes = new double[trials];
+        double[] parallelTimes = new double[trials];
+        double[] linqTimes = new double[trials];
+        // Run each algorithm 10 times using fresh copies for a fair comparison.
+        for (int i = 0; i < trials; i++)
+        {
+            Person[] seq = (Person[])names.Clone();
+            Person[] par = (Person[])names.Clone();
+
+            Person[] seqBuffer = new Person[names.Length];
+            Person[] parBuffer = new Person[names.Length];
+
+            // Measure sorting time only.
+            sequentialTimes[i] = MeasureTime(() =>
+                SequentialMergeSort(seq, seqBuffer, 0, seq.Length)
+            );
+
+            parallelTimes[i] = MeasureTime(() =>
+                ParallelMergeSort(par, parBuffer, 0, par.Length, 0)
+            );
+
+            Person[] linq = Array.Empty<Person>();
+
+            linqTimes[i] = MeasureTime(() =>
+                linq = names
+                    .OrderBy(p => p.Last, NameOrder)
+                    .ThenBy(p => p.First, NameOrder)
+                    .ToArray()
+            );
+
+            // Validate each trial against the LINQ baseline.
+            if (
+                !IsSorted(seq)
+                || !IsSorted(par)
+                || !seq.SequenceEqual(linq)
+                || !par.SequenceEqual(linq)
+            )
+            {
+                Console.WriteLine($"Trial {i + 1} failed validation.");
+                return 1;
+            }
+
+            Console.WriteLine($"Trial {i + 1} completed.");
+        }
+        // Display statistics after all 10 trials are completed.
+        PrintBenchmarkResults("Sequential Merge Sort", sequentialTimes);
+        PrintBenchmarkResults("Parallel Merge Sort", parallelTimes);
+        PrintBenchmarkResults("LINQ Baseline", linqTimes);
+        // Use median times to reduce the impact of unusually slow trials.
+        double parallelMedian = GetMedian(parallelTimes);
+
+        Console.WriteLine("\nMedian Performance Comparison:");
+
+        Console.WriteLine(
+            $"Speedup vs Sequential: {GetMedian(sequentialTimes) / parallelMedian:F2}x"
+        );
+
+        Console.WriteLine($"Speedup vs LINQ: {GetMedian(linqTimes) / parallelMedian:F2}x");
         // 5. Display sample results for visual inspection.
         PrintSample("Sequential Merge Sort", sequentialNames);
         PrintSample("Parallel Merge Sort", parallelNames);
@@ -170,6 +238,40 @@ class Program
         }
 
         return names.ToArray();
+    }
+
+    // Run repeated sorting trials using fresh data for fair performance comparisons.
+    static double MeasureTime(Action sort)
+    {
+        Stopwatch timer = Stopwatch.StartNew();
+
+        sort();
+
+        timer.Stop();
+
+        return timer.Elapsed.TotalMilliseconds;
+    }
+
+    // Calculate the middle execution time from all benchmark trials.
+    static double GetMedian(double[] times)
+    {
+        double[] sorted = times.OrderBy(t => t).ToArray();
+        int middle = sorted.Length / 2;
+
+        if (sorted.Length % 2 == 0)
+            return (sorted[middle - 1] + sorted[middle]) / 2;
+
+        return sorted[middle];
+    }
+
+    // Display performance statistics for each sorting algorithm.
+    static void PrintBenchmarkResults(string algorithm, double[] times)
+    {
+        Console.WriteLine($"\n{algorithm} - {times.Length} Trials");
+        Console.WriteLine($"Average: {times.Average():F2} ms");
+        Console.WriteLine($"Median: {GetMedian(times):F2} ms");
+        Console.WriteLine($"Minimum: {times.Min():F2} ms");
+        Console.WriteLine($"Maximum: {times.Max():F2} ms");
     }
 
     // Display the first 10 sorted names.
