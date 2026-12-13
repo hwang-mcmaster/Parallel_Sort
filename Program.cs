@@ -80,6 +80,12 @@ class Program
         parallelTimer.Stop();
 
         Console.WriteLine($"Parallel sort time: {parallelTimer.Elapsed.TotalMilliseconds:F2} ms");
+
+        // Required output format from the project specification.
+        Console.WriteLine(
+            "Code took {0} milliseconds to execute",
+            parallelTimer.ElapsedMilliseconds
+        );
         // Use LINQ to compare performance with our custom sorting algorithms.
         Stopwatch linqTimer = Stopwatch.StartNew();
 
