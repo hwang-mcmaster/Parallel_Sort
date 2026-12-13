@@ -174,12 +174,8 @@ class Program
         bool sequentialMatchesLinq = sequentialNames.SequenceEqual(linqNames);
         bool parallelMatchesLinq = parallelNames.SequenceEqual(linqNames);
 
-        Console.WriteLine($"Parallel sort valid: {parallelValid}");
-        Console.WriteLine($"Both results match: {resultsMatch}");
-        Console.WriteLine($"Sequential matches LINQ: {sequentialMatchesLinq}");
-        Console.WriteLine($"Parallel matches LINQ: {parallelMatchesLinq}");
         Console.WriteLine("\nSorting Validation:");
-        
+
         Console.WriteLine($"Sequential sort valid: {sequentialValid}");
         Console.WriteLine($"Parallel sort valid: {parallelValid}");
         Console.WriteLine($"Both results match: {resultsMatch}");
